@@ -602,6 +602,30 @@ describe('PII Router UI', () => {
     await waitFor(() => expect(screen.getByTestId('status-mode').textContent).toContain('Live'));
   });
 
+  it('does not carry Copied to a newer answer when the older copy finishes during the run (CodeRabbit review)', async () => {
+    vi.useFakeTimers();
+    let resolveWrite: () => void = () => {};
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn(() => new Promise<void>(resolve => { resolveWrite = resolve; })) },
+    });
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    expect(screen.getByTestId('run-status').textContent).toBe('Running.');
+    await act(async () => {
+      resolveWrite();
+      await Promise.resolve();
+    });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(screen.getByTestId('run-status').textContent).not.toBe('Running.');
+    expect(screen.queryByRole('button', { name: 'Copied' })).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(screen.queryByRole('button', { name: 'Copied' })).toBeNull();
+  });
+
   it('does not show Copied for a newer answer when an older copy finishes late (CodeRabbit review)', async () => {
     vi.useFakeTimers();
     let resolveWrite: () => void = () => {};

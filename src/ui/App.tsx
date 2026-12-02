@@ -155,6 +155,9 @@ export function App({ liveModels }: AppProps = {}) {
         },
         { device, cloud },
       );
+      // A copy of the previous answer can finish while this run is pending; its confirmation must
+      // not carry over to the new answer (CodeRabbit review).
+      setCopied(false);
       setOutcome(result);
       await refreshStatus();
     } finally {
