@@ -52,6 +52,7 @@ Heavy tasks go to Gemini in the cloud, through Firebase AI Logic in `ONLY_IN_CLO
 The answer comes back with placeholders and the device restores the real values.
 The screen is split by the trust boundary, so you can compare, character for character, what stayed on the device and what crossed to the cloud.
 If the app cannot verify the text on the device, it sends nothing and tells you why.
+If an on-device call reports that it ran in the cloud, the app stops and makes no further model call, but that check comes after the call returns, so the raw text may already have left the device; the app says so.
 
 ### How I built it
 
@@ -88,7 +89,7 @@ PII Router now checks for the Prompt API and its availability before every on-de
 
 The privacy claim is something the tests check, on the exact outbound payload, not a sentence in a README.
 Two adversarial reviews found real holes before anyone else could; each one they found is fixed with a test, and the limits that remain are written down.
-The app fails closed: no Gemini Nano, no cloud call.
+The app fails closed: no Gemini Nano, no cloud call, and an on-device call that reports a cloud run stops the run, though the text it carried may already have left the device.
 The UI makes the trust boundary visible, so a non-technical user can see that the cloud got `[PERSON_1]` and not the name.
 
 ### What I learned
