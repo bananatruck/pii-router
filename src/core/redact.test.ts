@@ -82,6 +82,18 @@ describe('redaction', () => {
     expect(locateEntities('J Doe wrote. J', [{ text: 'J Doe', type: 'PERSON' }]).map(h => h.value)).toEqual(['J Doe', 'Doe']);
     expect(locateEntities('Some text', [{ text: '  ', type: 'OTHER' }])).toEqual([]);
   });
+  it('selects many repeats of a short name without comparing each to every kept span (round-6 review)', () => {
+    const text = Array.from({ length: 60_000 }, () => '王 asked').join(' ');
+    const located = locateEntities(text, [{ text: '王', type: 'PERSON' }]);
+    const started = performance.now();
+    const result = redactSegments(
+      { instruction: '', text },
+      located.map(entity => ({ ...entity, segment: 'text' as const, source: 'device-model' as const })),
+    );
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(result.findings).toHaveLength(60_000);
+    expect(result.redacted.text).not.toContain('王');
+  });
   it('respects word boundaries for alphanumeric entity edges', () => {
     expect(locateEntities('Edited by Ed today. Ed, please help.', [{ text: 'Ed', type: 'PERSON' }])).toEqual([
       { type: 'PERSON', value: 'Ed', start: 10, end: 12 },
