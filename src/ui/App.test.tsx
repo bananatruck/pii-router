@@ -602,7 +602,7 @@ describe('PII Router UI', () => {
     await waitFor(() => expect(screen.getByTestId('status-mode').textContent).toContain('Live'));
   });
 
-  it('does not carry Copied to a newer answer when the older copy finishes during the run (CodeRabbit review)', async () => {
+  it('does not carry Copied to a newer answer when the older copy finishes during the run (round-6 review)', async () => {
     vi.useFakeTimers();
     let resolveWrite: () => void = () => {};
     Object.defineProperty(navigator, 'clipboard', {

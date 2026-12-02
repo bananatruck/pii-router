@@ -71,7 +71,7 @@ describe('email scanning cost', () => {
     expect(detectPatterns('!'.repeat(200_000))).toEqual([]);
     expect(performance.now() - started).toBeLessThan(2000);
   });
-  it('selects among many hits without comparing each to every kept hit (CodeRabbit review)', () => {
+  it('selects among many hits without comparing each to every kept hit (round-6 review)', () => {
     // Pasted text with tens of thousands of matches used to take seconds here.
     const parts = Array.from({ length: 12_000 }, (_, i) => `u${i}@example.com 202-555-${String(1000 + (i % 9000))} [ID_${i}] 4000 1234 5678`);
     const text = parts.join(' ');

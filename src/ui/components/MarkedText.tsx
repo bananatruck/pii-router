@@ -54,7 +54,7 @@ export function renderMarkedInputText(
 }
 
 /**
- * A finding in the input with its placeholder tooltip. The tooltip meets WCAG 1.4.13 (CodeRabbit
+ * A finding in the input with its placeholder tooltip. The tooltip meets WCAG 1.4.13 (round-6
  * review): it can be hovered, because an invisible bridge joins it to the mark and it takes the
  * pointer only while shown; and Escape hides it until the next hover or focus, without moving the
  * pointer or focus.

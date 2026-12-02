@@ -146,7 +146,7 @@ export function detectPatterns(text: string, options: DetectOptions = {}): Patte
     return count >= 8 && count <= 15;
   });
   // One mark per code unit covered by a selected hit, so each candidate is checked against its own
-  // span rather than against every hit kept so far (CodeRabbit review: pasted text with thousands of
+  // span rather than against every hit kept so far (round-6 review: pasted text with thousands of
   // matches made this quadratic). A hit is kept only when none of its code units is covered yet,
   // which is the same as not overlapping any kept hit.
   const covered = new Uint8Array(text.length);
