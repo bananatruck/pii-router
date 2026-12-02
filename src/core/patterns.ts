@@ -145,16 +145,23 @@ export function detectPatterns(text: string, options: DetectOptions = {}): Patte
     const count = s.replace(/\D/g, '').length;
     return count >= 8 && count <= 15;
   });
+  // One mark per code unit covered by a selected hit, so each candidate is checked against its own
+  // span rather than against every hit kept so far (CodeRabbit review: pasted text with thousands of
+  // matches made this quadratic). A hit is kept only when none of its code units is covered yet,
+  // which is the same as not overlapping any kept hit.
+  const covered = new Uint8Array(text.length);
   const selected: PatternHit[] = [];
   for (const hit of hits.sort(compareHits)) {
-    if (!selected.some(h => hit.start < h.end && h.start < hit.end)) selected.push(hit);
+    if (covered.subarray(hit.start, hit.end).includes(1)) continue;
+    covered.fill(1, hit.start, hit.end);
+    selected.push(hit);
   }
   // Second phase: long digit runs among whatever the specific patterns left, so the catch-all never
-  // swallows neighbouring values that were classified correctly.
-  let masked = text;
-  for (const span of [...selected, ...placeholders]) {
-    masked = masked.slice(0, span.start) + '#'.repeat(span.end - span.start) + masked.slice(span.end);
-  }
+  // swallows neighbouring values that were classified correctly. Placeholders are masked too; the
+  // masked text is built once.
+  for (const span of placeholders) covered.fill(1, span.start, span.end);
+  let masked = '';
+  for (let i = 0; i < text.length; i++) masked += covered[i] ? '#' : text[i];
   for (const match of masked.matchAll(LONG_DIGIT_RUN)) {
     selected.push({ type: 'ID', value: match[0], start: match.index, end: match.index + match[0].length });
   }

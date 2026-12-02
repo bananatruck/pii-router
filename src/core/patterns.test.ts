@@ -71,6 +71,20 @@ describe('email scanning cost', () => {
     expect(detectPatterns('!'.repeat(200_000))).toEqual([]);
     expect(performance.now() - started).toBeLessThan(2000);
   });
+  it('selects among many hits without comparing each to every kept hit (CodeRabbit review)', () => {
+    // Pasted text with tens of thousands of matches used to take seconds here.
+    const parts = Array.from({ length: 12_000 }, (_, i) => `u${i}@example.com 202-555-${String(1000 + (i % 9000))} [ID_${i}] 4000 1234 5678`);
+    const text = parts.join(' ');
+    const started = performance.now();
+    const hits = detectPatterns(text);
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(hits.filter(h => h.type === 'EMAIL')).toHaveLength(12_000);
+    expect(hits.filter(h => h.type === 'PHONE')).toHaveLength(12_000);
+    // Each trailing digit run is still found by the second phase, and nothing inside a placeholder is.
+    expect(hits.filter(h => h.type === 'ID')).toHaveLength(12_000);
+    expect(hits.filter(h => h.type === 'ID').every(h => h.value === '4000 1234 5678')).toBe(true);
+    expect(hits.every((h, i) => i === 0 || h.start >= (hits[i - 1]?.end ?? 0))).toBe(true);
+  });
   it('finds the same emails as the plain pattern', () => {
     const oracle = (text: string) =>
       [...text.matchAll(new RegExp(EMAIL_REGEX))].map(m => [m.index, m[0]] as const);
