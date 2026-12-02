@@ -191,7 +191,10 @@ export function locateEntities(text: string, entities: Array<{ text: string; typ
   const pieces = entities.flatMap(entityPieces);
   const expanded = [...pieces, ...pieces.flatMap(personNameParts)];
   for (const entity of expanded) {
-    if (entity.text.length < 2 || onlyPlaceholder.test(entity.text)) continue;
+    // Derived pieces and name parts are already held to 2 or more letters where they are made. A
+    // complete reported entity is located whatever its length: a one-character name such as "王" is
+    // still a name, and skipping it would send it to the cloud model (CodeRabbit review).
+    if (!entity.text.trim() || onlyPlaceholder.test(entity.text)) continue;
     const regex = flexibleEntityPattern(entity.text);
     for (const match of text.matchAll(regex)) {
       const start = match.index;

@@ -150,3 +150,15 @@ describe('fail closed', () => {
     expect(cookie).not.toHaveBeenCalled();
   });
 });
+describe('every value the detector reports', () => {
+  it('keeps a one-character name out of the cloud prompt', async () => {
+    const recorder = cloud();
+    const detector = JSON.stringify({ entities: [{ text: '王', type: 'PERSON' }] });
+    const local = device({ generate: r => Promise.resolve({ text: r.responseSchema ? detector : 'Local answer', ranOn: 'device' }) });
+    const result = await runPipeline({ text: '王 asked about the invoice.', task: 'rewrite', preference: 'cloud' }, { device: local, cloud: recorder });
+    expect(result.kind).toBe('answered');
+    expect(recorder.requests).toHaveLength(1);
+    expect(recorder.requests[0]?.prompt).not.toContain('王');
+    expect(result.trace.findings.some(f => f.value === '王' && f.type === 'PERSON')).toBe(true);
+  });
+});

@@ -74,6 +74,14 @@ describe('redaction', () => {
       { type: 'PERSON', value: 'alice', start: 12, end: 17 },
     ]);
   });
+  it('locates a complete one-character entity, but not one-character derived name parts', () => {
+    expect(locateEntities('王 wrote to 王.', [{ text: '王', type: 'PERSON' }])).toEqual([
+      { type: 'PERSON', value: '王', start: 0, end: 1 },
+      { type: 'PERSON', value: '王', start: 11, end: 12 },
+    ]);
+    expect(locateEntities('J Doe wrote. J', [{ text: 'J Doe', type: 'PERSON' }]).map(h => h.value)).toEqual(['J Doe', 'Doe']);
+    expect(locateEntities('Some text', [{ text: '  ', type: 'OTHER' }])).toEqual([]);
+  });
   it('respects word boundaries for alphanumeric entity edges', () => {
     expect(locateEntities('Edited by Ed today. Ed, please help.', [{ text: 'Ed', type: 'PERSON' }])).toEqual([
       { type: 'PERSON', value: 'Ed', start: 10, end: 12 },
