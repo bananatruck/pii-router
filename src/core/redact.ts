@@ -74,32 +74,26 @@ function compareCandidates(a: Candidate, b: Candidate): number {
   return a.start - b.start;
 }
 
-function overlaps(candidate: Candidate, selected: Candidate[]): boolean {
-  return selected.some(
-    other =>
-      other.segment === candidate.segment
-      && other.start < candidate.end
-      && candidate.start < other.end,
-  );
+/**
+ * Coverage is one mark per code unit of the segment that a selected candidate holds, so a candidate
+ * is checked against its own span rather than against every candidate kept so far (round-6 review:
+ * a short name repeated thousands of times made the overlap pass quadratic).
+ */
+function overlaps(candidate: Candidate, covered: Uint8Array): boolean {
+  return covered.subarray(candidate.start, candidate.end).includes(1);
 }
 
-function uncoveredSlices(candidate: Candidate, selected: Candidate[]): Array<{ start: number; end: number }> {
-  const blocks = selected
-    .filter(
-      other =>
-        other.segment === candidate.segment
-        && other.start < candidate.end
-        && candidate.start < other.end,
-    )
-    .sort((a, b) => a.start - b.start);
-  if (!blocks.length) return [{ start: candidate.start, end: candidate.end }];
+function uncoveredSlices(candidate: Candidate, covered: Uint8Array): Array<{ start: number; end: number }> {
   const slices: Array<{ start: number; end: number }> = [];
-  let cursor = candidate.start;
-  for (const block of blocks) {
-    if (cursor < block.start) slices.push({ start: cursor, end: block.start });
-    cursor = Math.max(cursor, block.end);
+  let runStart = -1;
+  for (let i = candidate.start; i < candidate.end; i += 1) {
+    if (!covered[i] && runStart < 0) runStart = i;
+    if (covered[i] && runStart >= 0) {
+      slices.push({ start: runStart, end: i });
+      runStart = -1;
+    }
   }
-  if (cursor < candidate.end) slices.push({ start: cursor, end: candidate.end });
+  if (runStart >= 0) slices.push({ start: runStart, end: candidate.end });
   return slices;
 }
 
@@ -127,17 +121,19 @@ export function redactSegments(segments: Record<SegmentId, string>, candidates: 
   const redacted = { ...segments };
   for (const segment of ['instruction', 'text'] satisfies SegmentId[]) {
     const selected: Candidate[] = [];
+    const covered = new Uint8Array(segments[segment].length);
     const sorted = candidates.filter(c => c.segment === segment).sort(compareCandidates);
     const pending = [...sorted];
     for (let i = 0; i < pending.length; i += 1) {
       const candidate = pending[i]!;
       const slice = segments[segment].slice(candidate.start, candidate.end);
       if (candidate.start < 0 || candidate.end <= candidate.start || slice !== candidate.value) continue;
-      if (!overlaps(candidate, selected)) {
+      if (!overlaps(candidate, covered)) {
         selected.push(candidate);
+        covered.fill(1, candidate.start, candidate.end);
         continue;
       }
-      for (const part of uncoveredSlices(candidate, selected)) {
+      for (const part of uncoveredSlices(candidate, covered)) {
         const trimmed = trimSlice(segments[segment], part.start, part.end);
         if (!trimmed) continue;
         pending.push({
@@ -191,7 +187,10 @@ export function locateEntities(text: string, entities: Array<{ text: string; typ
   const pieces = entities.flatMap(entityPieces);
   const expanded = [...pieces, ...pieces.flatMap(personNameParts)];
   for (const entity of expanded) {
-    if (entity.text.length < 2 || onlyPlaceholder.test(entity.text)) continue;
+    // Derived pieces and name parts are already held to 2 or more letters where they are made. A
+    // complete reported entity is located whatever its length: a one-character name such as "王" is
+    // still a name, and skipping it would send it to the cloud model (round-6 review).
+    if (!entity.text.trim() || onlyPlaceholder.test(entity.text)) continue;
     const regex = flexibleEntityPattern(entity.text);
     for (const match of text.matchAll(regex)) {
       const start = match.index;

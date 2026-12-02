@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { PLACEHOLDER_SOURCE, type Finding, type RunOutcome } from '@/core';
 import { RestoredValue } from './RestoredValue';
 import { cn } from '@/lib/utils';
@@ -35,29 +35,13 @@ export function renderMarkedInputText(
       normalizePlaceholderKey(activePlaceholder) === normalizePlaceholderKey(finding.placeholder);
 
     elements.push(
-      <mark
+      <FindingMark
         key={`mark-${idx}-${finding.start}`}
-        tabIndex={0}
-        onMouseEnter={() => onHoverPlaceholder(finding.placeholder)}
-        onMouseLeave={() => onHoverPlaceholder(null)}
-        onFocus={() => onHoverPlaceholder(finding.placeholder)}
-        onBlur={() => onHoverPlaceholder(null)}
-        className={cn(
-          'group relative inline rounded-none bg-marker-amber px-1 py-0.5 font-mono text-ink underline decoration-ink/40 decoration-1 underline-offset-2 transition-colors',
-          isActive && 'ring-2 ring-boundary-blue',
-        )}
-      >
-        <span>{slice}</span>
-        <span
-          role="tooltip"
-          className={cn(
-            'pointer-events-none absolute -top-6 left-0 z-20 whitespace-nowrap border border-ink bg-ink px-1.5 py-0.5 font-mono text-[11px] font-medium text-fog opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
-            isActive && 'opacity-100',
-          )}
-        >
-          {finding.placeholder}
-        </span>
-      </mark>,
+        slice={slice}
+        placeholder={finding.placeholder}
+        isActive={isActive}
+        onHoverPlaceholder={onHoverPlaceholder}
+      />,
     );
     cursor = finding.end;
   });
@@ -67,6 +51,83 @@ export function renderMarkedInputText(
   }
 
   return elements;
+}
+
+/**
+ * A finding in the input with its placeholder tooltip. The tooltip meets WCAG 1.4.13 (round-6
+ * review): it can be hovered, because an invisible bridge joins it to the mark and it takes the
+ * pointer only while shown; and Escape hides it until the next hover or focus, without moving the
+ * pointer or focus.
+ */
+function FindingMark({
+  slice,
+  placeholder,
+  isActive,
+  onHoverPlaceholder,
+}: {
+  slice: string;
+  placeholder: string;
+  isActive: boolean;
+  onHoverPlaceholder: (placeholder: string | null) => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const shown = !dismissed && (hovered || focused || isActive);
+
+  useEffect(() => {
+    if (!shown) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (hovered || focused) setDismissed(true);
+      onHoverPlaceholder(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [shown, hovered, focused, onHoverPlaceholder]);
+
+  return (
+    <mark
+      tabIndex={0}
+      onMouseEnter={() => {
+        setHovered(true);
+        setDismissed(false);
+        onHoverPlaceholder(placeholder);
+      }}
+      onMouseLeave={() => {
+        setHovered(false);
+        if (!focused) setDismissed(false);
+        onHoverPlaceholder(null);
+      }}
+      onFocus={() => {
+        setFocused(true);
+        setDismissed(false);
+        onHoverPlaceholder(placeholder);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        if (!hovered) setDismissed(false);
+        onHoverPlaceholder(null);
+      }}
+      className={cn(
+        'group relative inline rounded-none bg-marker-amber px-1 py-0.5 font-mono text-ink underline decoration-ink/40 decoration-1 underline-offset-2 transition-colors',
+        isActive && !dismissed && 'ring-2 ring-boundary-blue',
+      )}
+    >
+      <span>{slice}</span>
+      <span
+        role="tooltip"
+        className={cn(
+          'pointer-events-none absolute -top-6 left-0 z-20 whitespace-nowrap border border-ink bg-ink px-1.5 py-0.5 font-mono text-[11px] font-medium text-fog opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-visible:pointer-events-auto group-focus-visible:opacity-100',
+          "after:absolute after:top-full after:left-0 after:h-2 after:w-full after:content-['']",
+          isActive && 'pointer-events-auto opacity-100',
+          dismissed && 'invisible',
+        )}
+      >
+        {placeholder}
+      </span>
+    </mark>
+  );
 }
 
 export function renderRestoredAnswer(

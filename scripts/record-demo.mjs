@@ -240,8 +240,13 @@ async function main() {
 
   await page.goto(args.url);
   await page.getByRole('button', { name: 'Run', exact: true }).waitFor();
-  if (args.mode === 'simulated' && !(await page.getByTestId('simulated-banner').isVisible())) {
-    throw new Error('simulated mode requested but the page shows no simulated banner');
+  if (args.mode === 'simulated') {
+    // Pick Simulated explicitly: a configured app switches itself to Live once Firebase AI Logic
+    // loads unless the user has chosen a mode, which could happen in the middle of the take.
+    await page.getByRole('group', { name: 'Execution mode' }).getByRole('button', { name: 'Simulated', exact: true }).click();
+    if (!(await page.getByTestId('simulated-banner').isVisible())) {
+      throw new Error('simulated mode requested but the page shows no simulated banner');
+    }
   }
   if (args.mode === 'live') {
     // A configured app starts in Simulated while Firebase AI Logic loads, then switches to Live.
